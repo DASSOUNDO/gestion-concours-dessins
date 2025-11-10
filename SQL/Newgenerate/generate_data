@@ -1,0 +1,299 @@
+import random
+from faker import Faker
+from datetime import datetime, timedelta
+import sys
+
+fake = Faker('fr_FR')
+
+# Configuration (identique)
+NB_CLUBS = 20
+NB_UTILISATEURS = 200
+NB_ANNEES = 8
+MAX_MEMBRES_PAR_CLUB = 100
+NB_COMPETITEURS = 100
+MAX_DESSINS_PAR_CONCOURS = 50
+MAX_EVALUATIONS_PAR_DESSIN = 2
+MAX_EVALUATIONS_PAR_EVALUATEUR = 8
+MIN_CLUBS_PAR_CONCOURS = 6
+MIN_COMPETITEURS_PAR_CLUB = 6
+MIN_EVALUATEURS_PAR_CLUB = 3
+MAX_DESSINS_PAR_COMPETITEUR = 3
+
+# Helper functions (identique)
+def random_date(start, end):
+    return start + timedelta(seconds=random.randint(0, int((end - start).total_seconds())))
+
+def generate_phone():
+    return '+33' + ''.join(random.choices('0123456789', k=9))
+
+def generate_etat(date_debut, date_fin):
+    today = datetime.today().date()
+    if date_fin < today:
+        return random.choice(['terminé', 'résultat', 'évalué'])
+    elif date_debut > today:
+        return 'pas commencé'
+    else:
+        return 'en cours'
+
+def clean_string(text):
+    return text.replace("'", " ")
+
+# Génération des clubs (identique)
+clubs = []
+for i in range(1, NB_CLUBS + 1):
+    ville = fake.city()
+    clubs.append({
+        'numClub': i,
+        'nomClub': clean_string(f"Club de {ville}"),
+        'adresse': clean_string(fake.address()),
+        'numTelephone': generate_phone(),
+        'nombreAdherents': random.randint(10, MAX_MEMBRES_PAR_CLUB),
+        'ville': clean_string(ville),
+        'departement': clean_string(fake.department_name()),
+        'region': clean_string(fake.region())
+    })
+
+# Génération des utilisateurs (identique)
+utilisateurs = []
+for i in range(1, NB_UTILISATEURS + 1):
+    nom = clean_string(fake.last_name())
+    prenom = clean_string(fake.first_name())
+    login = f"{prenom[0].lower()}{nom.lower()}"
+    utilisateurs.append({
+        'numUtilisateur': i,
+        'nom': nom,
+        'prenom': prenom,
+        'adresse': clean_string(fake.address()),
+        'login': login,
+        'motDePasse': '$2y$12$QHJNJmJMidceN9N3j3cQx.8kYIUSgS..6iMeUGhjB4vzojVDyNs0C',
+        'numClub': random.choice(clubs)['numClub'],
+        'dateNaissance': fake.date_of_birth(minimum_age=16, maximum_age=90)
+    })
+
+# Ajout de l'admin (identique)
+utilisateurs.append({
+    'numUtilisateur': NB_UTILISATEURS + 1,
+    'nom': "Admin",
+    'prenom': "Admin",
+    'adresse': clean_string(fake.address()),
+    'login': "admin",
+    'motDePasse': '$2y$12$QHJNJmJMidceN9N3j3cQx.8kYIUSgS..6iMeUGhjB4vzojVDyNs0C',
+    'numClub': random.choice(clubs)['numClub'],
+    'dateNaissance': fake.date_of_birth(minimum_age=16, maximum_age=90)
+})
+
+# Génération des rôles (modifié pour inclure Évaluateur)
+presidents = []
+administrateurs = []
+directeurs = []
+competiteurs = []
+evaluateurs = []
+
+for user in utilisateurs:
+    if user['login'] == "admin":
+        administrateurs.append({
+            'numAdmin': user['numUtilisateur'],
+            'dateDebut': fake.date_this_decade()
+        })
+    else:
+        if random.random() < 0.05:
+            presidents.append({
+                'numPresident': user['numUtilisateur'],
+                'Prime': round(random.uniform(1000, 5000), 2)
+            })
+        if random.random() < 0.1 and user['numUtilisateur'] not in [a['numAdmin'] for a in administrateurs]:
+            administrateurs.append({
+                'numAdmin': user['numUtilisateur'],
+                'dateDebut': fake.date_this_decade()
+            })
+        if random.random() < 0.1:
+            directeurs.append({
+                'numDirecteur': user['numUtilisateur'],
+                'dateDebut': fake.date_this_decade()
+            })
+        if random.random() < 0.3:
+            competiteurs.append({
+                'numCompetiteur': user['numUtilisateur'],
+                'datePremiereParticipation': fake.date_between(start_date='-5y', end_date='today')
+            })
+        if random.random() < 0.2:
+            evaluateurs.append({
+                'numEvaluateur': user['numUtilisateur'],
+                'specialite': clean_string(fake.word())
+            })
+
+# Génération des concours (identique)
+concours_list = []
+start_date = datetime(2017, 1, 1)
+end_date = datetime(2025, 1, 20)
+
+for annee in range(2017, 2025):
+    for saison in ['Hiver', 'Printemps', 'Été', 'Automne']:
+        date_debut = datetime(annee, (['Hiver', 'Printemps', 'Été', 'Automne'].index(saison) * 3) + 1, 1)
+        date_fin = date_debut + timedelta(days=90)
+        concours_list.append({
+            'numConcours': len(concours_list) + 1,
+            'theme': clean_string(fake.word().capitalize()),
+            'dateDebut': date_debut.date(),
+            'dateFin': date_fin.date(),
+            'etat': generate_etat(date_debut.date(), date_fin.date()),
+            'saison': f"{saison} {annee}"
+        })
+
+# Génération des participations (modifié pour Évaluateur et Jury)
+participations = []
+dessins = []
+evaluations = []
+jury = []
+club_directeurs = []
+evaluateur_ids = {e['numEvaluateur'] for e in evaluateurs}
+
+# Assignation Club-Directeur
+for club in clubs:
+    if directeurs:
+        nb_directeurs = random.randint(1, 3)
+        selected = random.sample(directeurs, min(nb_directeurs, len(directeurs)))
+        for d in selected:
+            club_directeurs.append({
+                'numClub': club['numClub'],
+                'numDirecteur': d['numDirecteur']
+            })
+
+for concours in concours_list:
+    # Clubs participants
+    clubs_participants = random.sample(clubs, k=max(MIN_CLUBS_PAR_CONCOURS, random.randint(MIN_CLUBS_PAR_CONCOURS, len(clubs))))
+    
+    # Compétiteurs participants
+    competiteurs_participants = []
+    for club in clubs_participants:
+        competiteurs_club = [c for c in competiteurs if c['numCompetiteur'] in [u['numUtilisateur'] for u in utilisateurs if u['numClub'] == club['numClub']]]
+        competiteurs_participants.extend(random.sample(competiteurs_club, k=min(MIN_COMPETITEURS_PAR_CLUB, len(competiteurs_club))))
+    
+    # Évaluateurs participants
+    evaluateurs_participants = []
+    for club in clubs_participants:
+        evaluateurs_club = [u['numUtilisateur'] for u in utilisateurs if u['numClub'] == club['numClub'] and u['numUtilisateur'] in evaluateur_ids]
+        evaluateurs_participants.extend(random.sample(evaluateurs_club, k=min(MIN_EVALUATEURS_PAR_CLUB, len(evaluateurs_club))))
+    
+    # Jury (5 évaluateurs par concours)
+    if evaluateurs_participants:
+        jury_members = random.sample(evaluateurs_participants, k=min(5, len(evaluateurs_participants)))
+        for evaluateur in jury_members:
+            jury.append({
+                'numEvaluateur': evaluateur,
+                'numConcour': concours['numConcours']
+            })
+    
+    # Génération des dessins
+    dessins_concours = []
+    for competiteur in competiteurs_participants:
+        nb_dessins = random.randint(1, MAX_DESSINS_PAR_COMPETITEUR)
+        for _ in range(nb_dessins):
+            dessin = {
+                'numDessin': len(dessins) + 1,
+                'commentaire': clean_string(fake.sentence()),
+                'classement': None,
+                'dateRemise': random_date(concours['dateDebut'], concours['dateFin']),
+                'numConcours': concours['numConcours'],
+                'numCompetiteur': competiteur['numCompetiteur']
+            }
+            dessins.append(dessin)
+            dessins_concours.append(dessin)
+    
+    # Génération des évaluations
+    for dessin in dessins_concours:
+        if evaluateurs_participants:
+            selected = random.sample(evaluateurs_participants, k=min(MAX_EVALUATIONS_PAR_DESSIN, len(evaluateurs_participants)))
+            for evaluateur in selected:
+                evaluations.append({
+                    'dateEvaluation': random_date(dessin['dateRemise'], concours['dateFin'] + timedelta(days=30)),
+                    'note': round(random.uniform(0, 20), 1),
+                    'commentaire': clean_string(fake.text()),
+                    'numEvaluateur': evaluateur,
+                    'numDessin': dessin['numDessin']
+                })
+
+# Calcul des notes moyennes et classement (identique)
+notes_moyennes = {}
+for dessin in dessins:
+    evaluations_dessin = [e for e in evaluations if e['numDessin'] == dessin['numDessin']]
+    if evaluations_dessin:
+        note_moyenne = sum(e['note'] for e in evaluations_dessin) / len(evaluations_dessin)
+        notes_moyennes[dessin['numDessin']] = note_moyenne
+    else:
+        notes_moyennes[dessin['numDessin']] = None
+
+for concours in concours_list:
+    dessins_concours = [d for d in dessins if d['numConcours'] == concours['numConcours']]
+    dessins_concours_tries = sorted(
+        dessins_concours,
+        key=lambda d: notes_moyennes[d['numDessin']] if notes_moyennes[d['numDessin']] is not None else -1,
+        reverse=True
+    )
+    for index, dessin in enumerate(dessins_concours_tries):
+        if notes_moyennes[dessin['numDessin']] is not None:
+            dessin['classement'] = index + 1
+
+# Affichage des commandes SQL (modifié pour les nouvelles tables)
+print("-- Insertion des clubs")
+for club in clubs:
+    print(f"INSERT INTO Club VALUES ({club['numClub']}, '{club['nomClub']}', '{club['adresse']}', '{club['numTelephone']}', {club['nombreAdherents']}, '{club['ville']}', '{club['departement']}', '{club['region']}');")
+
+print("\n-- Insertion des utilisateurs")
+for user in utilisateurs:
+    print(f"INSERT INTO Utilisateur VALUES ({user['numUtilisateur']}, '{user['nom']}', '{user['prenom']}', '{user['adresse']}', '{user['login']}', '{user['motDePasse']}', {user['numClub']}, '{user['dateNaissance']}');")
+
+print("\n-- Insertion des présidents")
+for p in presidents:
+    print(f"INSERT INTO President VALUES ({p['numPresident']}, {p['Prime']});")
+
+print("\n-- Insertion des administrateurs")
+for a in administrateurs:
+    print(f"INSERT INTO Administrateur VALUES ({a['numAdmin']}, '{a['dateDebut']}');")
+
+print("\n-- Insertion des directeurs")
+for d in directeurs:
+    print(f"INSERT INTO Directeur VALUES ({d['numDirecteur']}, '{d['dateDebut']}');")
+
+print("\n-- Insertion des compétiteurs")
+for c in competiteurs:
+    print(f"INSERT INTO Competiteur VALUES ({c['numCompetiteur']}, '{c['datePremiereParticipation']}');")
+
+print("\n-- Insertion des évaluateurs")
+for e in evaluateurs:
+    print(f"INSERT INTO Evaluateur VALUES ({e['numEvaluateur']}, '{e['specialite']}');")
+
+print("\n-- Insertion des concours")
+for c in concours_list:
+    print(f"INSERT INTO Concours VALUES ({c['numConcours']}, '{c['theme']}', '{c['dateDebut']}', '{c['dateFin']}', '{c['etat']}', '{c['saison']}');")
+
+print("\n-- Insertion des dessins")
+for d in dessins:
+    classement = f"'{d['classement']}'" if d['classement'] is not None else 'NULL'
+    print(f"INSERT INTO Dessin VALUES ({d['numDessin']}, '{d['commentaire']}', {classement}, '{d['dateRemise']}', {d['numConcours']}, {d['numCompetiteur']});")
+
+print("\n-- Insertion des évaluations")
+for e in evaluations:
+    print(f"INSERT INTO Evaluation VALUES ('{e['dateEvaluation']}', {e['note']}, '{e['commentaire']}', {e['numEvaluateur']}, {e['numDessin']});")
+
+print("\n-- Insertion des relations Club-Directeur")
+for cd in club_directeurs:
+    print(f"INSERT INTO ClubDirecteur VALUES ({cd['numClub']}, {cd['numDirecteur']});")
+
+# Par :
+print("\n-- Insertion des participations Club-Concours")
+for concours in concours_list:
+    clubs_participants = random.sample(clubs, k=max(MIN_CLUBS_PAR_CONCOURS, random.randint(MIN_CLUBS_PAR_CONCOURS, len(clubs))))
+    for club in clubs_participants:
+        print(f"INSERT INTO ClubParticipeConcours VALUES ({club['numClub']}, {concours['numConcours']});")
+
+print("\n-- Insertion des participations Competiteur-Concours")
+for concours in concours_list:
+    competiteurs_concours = [d['numCompetiteur'] for d in dessins if d['numConcours'] == concours['numConcours']]
+    unique_competiteurs = list(set(competiteurs_concours))  # Éviter les doublons
+    for competiteur in unique_competiteurs:
+        print(f"INSERT INTO CompetiteurParticipeConcours VALUES ({competiteur}, {concours['numConcours']});")
+
+print("\n-- Insertion du Jury")
+for j in jury:
+    print(f"INSERT INTO Jury VALUES ({j['numEvaluateur']}, {j['numConcour']});")

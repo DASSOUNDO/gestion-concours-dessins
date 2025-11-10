@@ -1,0 +1,113 @@
+erDiagram
+    Club {
+        int numClub PK
+        string nomClub
+        string adresse
+        string numTelephone
+        int nombreAdherents
+        string ville
+        string departement
+        string region
+    }
+
+    Utilisateur {
+        int numUtilisateur PK
+        string nom
+        string prenom
+        string adresse
+        string login
+        string motDePasse
+        date dateNaissance
+        int numClub FK
+    }
+
+    President {
+        int numUtilisateur PK,FK
+        decimal Prime
+        int numPresident
+    }
+
+    Administrateur {
+        int numUtilisateur PK,FK
+        date dateDebut
+        int numAdmin
+    }
+
+    Directeur {
+        int numUtilisateur PK,FK
+        date dateDebut
+        int numDirecteur
+    }
+
+    ClubDirecteur {
+        int numClub PK,FK
+        int numDirecteur PK,FK
+    }
+
+    Concours {
+        int numConcours PK
+        string theme
+        date dateDebut
+        date dateFin
+        enum etat
+        string saison
+    }
+
+    ClubParticipeConcours {
+        int numClub PK,FK
+        int numConcours PK,FK
+    }
+
+    Competiteur {
+        int numCompetiteur PK
+        date datePremiereParticipation
+    }
+
+    CompetiteurParticipeConcours {
+        int numCompetiteur PK,FK
+        int numConcours PK,FK
+    }
+
+    Jury {
+        int numEvaluation PK,FK
+        int numConcour PK,FK
+    }
+
+    Evaluateur {
+        int numEvaluation PK
+        string specialite
+    }
+
+    Dessin {
+        int numDessin PK
+        string commentaire
+        int classement
+        date dateRemise
+        int numConcours FK
+        int numCompetiteur FK
+    }
+
+    Evaluation {
+        date dateEvaluation
+        decimal note
+        string commentaire
+        int numEvaluation PK,FK
+        int numDessin PK,FK
+    }
+
+    Club ||--o{ Utilisateur : "appartient"
+    Utilisateur ||--o| President : "est"
+    Utilisateur ||--o| Administrateur : "est"
+    Utilisateur ||--o| Directeur : "est"
+    Club ||--o{ ClubParticipeConcours : "participe"
+    Concours ||--o{ ClubParticipeConcours : "reçoit"
+    Competiteur ||--o{ CompetiteurParticipeConcours : "participe"
+    Concours ||--o{ CompetiteurParticipeConcours : "reçoit"
+    Concours ||--o{ Jury : "évalué par"
+    Evaluateur ||--o{ Jury : "compose"
+    Dessin ||--o{ Evaluation : "reçoit"
+    Evaluateur ||--o{ Evaluation : "donne"
+    Concours ||--o{ Dessin : "contient"
+    Competiteur ||--o{ Dessin : "soumet"
+    Club ||--o{ ClubDirecteur : "est dirigé par"
+    Directeur ||--o{ ClubDirecteur : "dirige"

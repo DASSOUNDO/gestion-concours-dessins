@@ -1,0 +1,54 @@
+/*Required Rocket*/
+*1er ROCKET: "Afficher le nom et l’adresse et l’âge de tous les compétiteurs qui ont participé dans un concours en 2023.  Vous afficherez aussi la description du concours la date de début et la date de fin. Le club du compétiteur, le département et la région. "
+SELECT * WHERE 1;
+
+*2eme ROCKET: "Afficher par ordre croissant de la note tous les dessins qui ont été évalués en 2022. Vous afficherez les informations suivantes : le numéro du dessin et la note attribuée, le nom du compétiteur, la description du concours et le thème du concours. "
+SELECT * WHERE 1;
+
+*3eme ROCKET: "Pour cette requête on vous demande d’afficher des informations sur tous les dessins qui ont été évalués et qui sont stockés dans la base. Voici les informations qu’on souhaite voir affichés : le numéro, l’année, la description du concours dans lequel le dessin a été évalué ; le nom du compétiteur ayant proposé le dessin ; le numéro et le commentaire du dessin fait par le compétiteur ; la note et le commentaire de l’évaluation ; le nom de l’évaluateur. "
+SELECT c.numConcours AS Numéro_concours, YEAR(d.dateRemise) AS Année, c.theme AS Déscription, u.nom AS Nom_Compétiteur, d.numDessin AS Numéro_dessin, d.commentaire AS Commentaire_Compétiteur, e.note AS Note, e.commentaire AS Commentaire_Eval, ue.nom AS Nom_Evaluateur FROM Dessin d JOIN Evaluation e ON e.numDessin = d.numDessin JOIN Concours c ON c.numConcours = d.numConcours JOIN Utilisateur u ON u.numUtilisateur = d.numCompetiteur JOIN Utilisateur ue ON ue.numUtilisateur = e.numEvaluateur;
+
+*4eme ROCKET: "Nom, prénom et âge des compétiteurs qui ont participé à tous les concours qui ont été organisés. L’affichage doit se faire dans l’ordre croissant des âges. "
+SELECT u.nom, u.prenom, u.dateNaissance FROM Utilisateur u INNER JOIN Competiteur c ON u.numUtilisateur = c.numCompetiteur INNER JOIN CompetiteurParticipeConcours cpc ON c.numCompetiteur = cpc.numCompetiteur GROUP BY u.nom, u.prenom HAVING COUNT(cpc.numConcours) = (SELECT COUNT(*) FROM Concours);
+
+*5eme ROCKET: "Nom de la région qui a la meilleure moyenne des notes des dessins proposés. Afficher le nom de la région et la moyenne des notes de cette région. "
+SELECT AVG(e.note) as Moyenne, c.region FROM Evaluation e JOIN Dessin d ON d.numDessin = e.numDessin JOIN Utilisateur u ON u.numUtilisateur = d.numCompetiteur JOIN Club c ON c.numClub = u.numClub GROUP BY c.region ORDER BY Moyenne;
+
+/*BONUS ROCKET*/
+*1ere Rocket : Quels sont les concours auquels à participer le club "Atelier Des Arts" sur la saison printemps, toutes années confondues*
+
+SELECT cp.numConcours FROM ClubParticipeConcours cp, Club cl WHERE cp.numConcours IN (SELECT numConcours FROM Concours WHERE upper(saison) LIKE '%PRINTEMPS%') AND cp.numClub = cl.numClub AND cl.nomClub = "Club de Thierry";
+
+*2ème : Quels sont les compétiteurs ayant obtenu la première place dans des concours de dessin, et qui appartiennent à des clubs ayant
+        participé à un nombre de concours supérieur à la moyenne des participations de tous les clubs et trier par leur nom par ordre alphabétique ?
+
+SELECT 
+    u.nom AS NomCompetiteur,
+    u.prenom AS PrenomCompetiteur,
+    c.nomClub AS Club
+FROM Competiteur comp
+JOIN Utilisateur u ON comp.numCompetiteur = u.numUtilisateur
+JOIN Club c ON u.numClub = c.numClub
+WHERE comp.numCompetiteur IN (
+    SELECT d.numCompetiteur 
+    FROM Dessin d 
+    WHERE d.classement = 1
+)
+AND c.numClub IN (
+    SELECT cpc.numClub
+    FROM ClubParticipeConcours cpc
+    GROUP BY cpc.numClub
+    HAVING COUNT(cpc.numConcours) > (
+        SELECT AVG(participation_count) 
+        FROM (
+            SELECT COUNT(numConcours) AS participation_count
+            FROM ClubParticipeConcours
+            GROUP BY numClub
+        ) AS avg_table
+    )
+)
+ORDER BY u.nom ASC;
+
+*3ème: Récuperer les utilisateurs qui ont réaliser des dessins de plus de 18 de moyenne
+
+SELECT numUtilisateur, nom, prenom, numDessin FROM Utilisateur u , Dessin d WHERE d.numCompetiteur = u.numUtilisateur AND d.numDessin IN (SELECT numDessin FROM Dessin WHERE Dessin.numDessin IN (SELECT numDessin FROM Evaluation WHERE note >18 ORDER BY NOTE));
